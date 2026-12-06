@@ -64,6 +64,7 @@ internal fun PicoChip(
     label: String,
     selected: Boolean,
     danger: Boolean = false,
+    showCheck: Boolean = true,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(8.dp)
@@ -84,7 +85,7 @@ internal fun PicoChip(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = (if (selected) "✓ " else "") + label,
+            text = (if (selected && showCheck) "✓ " else "") + label,
             color = if (selected) accent else PicoColors.TextSecondary,
             fontFamily = FontFamily.Monospace,
             fontSize = 12.sp,

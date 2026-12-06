@@ -5,6 +5,7 @@ import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -201,7 +202,9 @@ fun PicoMoshVrRoot(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     sessions.forEach { open ->
@@ -280,7 +283,7 @@ fun PicoMoshVrRoot(
                             color = PicoColors.TextSecondary,
                             fontSize = 12.sp,
                         )
-                        PicoChip(label = "Dock back into main window", selected = true) {
+                        PicoChip(label = "Dock back into main window", selected = true, showCheck = false) {
                             sessionManager.markDocked(active.id)
                             spatialNavigator.closeWindowContainer(SESSION_WINDOW_ID, active.id)
                         }
@@ -413,7 +416,7 @@ private fun PicoConnectionsScreen(
                     fontSize = 13.sp,
                 )
             }
-            PicoChip(label = "+ New host", selected = true, onClick = onNew)
+            PicoChip(label = "+ New host", selected = true, showCheck = false, onClick = onNew)
         }
 
         if (profiles.isEmpty()) {
@@ -467,7 +470,7 @@ private fun PicoConnectionsScreen(
                             fontSize = 12.sp,
                         )
                     }
-                    PicoChip(label = "CONNECT", selected = true, onClick = { onConnect(profile) })
+                    PicoChip(label = "CONNECT", selected = true, showCheck = false, onClick = { onConnect(profile) })
                     PicoChip(label = "Edit", selected = false, onClick = { onEdit(profile) })
                     PicoChip(label = "Delete", selected = false, danger = true, onClick = { onDelete(profile.id) })
                 }
@@ -532,6 +535,7 @@ internal fun PicoInlineModal(
                 PicoChip(
                     label = confirmLabel,
                     selected = confirmEnabled,
+                    showCheck = false,
                     onClick = { if (confirmEnabled) onConfirm() },
                 )
             }
@@ -777,12 +781,22 @@ private fun PicoSettingsModal(
                     }
                 }
             }
+            Text(
+                SttPolicy.disclosure(baseUrl, model),
+                color = PicoColors.TextSecondary,
+                fontSize = 12.sp,
+            )
             PicoLabeledField(
                 if (draft.hasApiKey) "API key (unchanged if empty)" else "API key",
                 apiKey,
                 { apiKey = it; sttConsent = false },
                 password = true,
             )
+            PicoChip("Clear selected key (apply with Save)", selected = false, danger = true) {
+                apiKey = ""
+                draft = draft.copy(encApiKey = null, speechProfiles = draft.speechProfiles - draft.speechProvider)
+                sttConsent = false
+            }
             PicoLabeledField(
                 if (draft.speechProvider == SpeechProvider.VOLCENGINE) "Speech resource ID" else "Model",
                 model,

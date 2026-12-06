@@ -29,7 +29,7 @@ android {
     minSdk = 35 // PICO OS 6 (Android 15+)
     targetSdk = 35
     versionCode = 1
-    versionName = "0.2.0-pico"
+    versionName = "0.2.0"
     ndk { abiFilters += "arm64-v8a" }
   }
 

@@ -1,6 +1,6 @@
 // Read-only dependency resolution inventory. No Gradle property values are exported.
 allprojects { p ->
-    if (p.path == ':app') {
+    if (p.path == ':app' || p.path == ':app-pico') {
         p.tasks.register('writeReleaseInventory') {
             doLast {
                 def entries = []
@@ -16,10 +16,11 @@ allprojects { p ->
                     }
                 }
                 entries.sort { it.coordinate + it.file }
-                def out = new File(p.rootDir, 'build/reports/release-inventory/release-dependencies.json')
+                def suffix = p.path == ':app-pico' ? '-pico' : ''
+                def out = new File(p.rootDir, "build/reports/release-inventory/release-dependencies${suffix}.json")
                 out.parentFile.mkdirs()
                 out.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(entries)) + '\n'
-                println "Wrote ${entries.size()} resolved release artifacts"
+                println "Wrote ${entries.size()} resolved release artifacts to ${out.name}"
             }
         }
     }

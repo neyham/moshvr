@@ -4,14 +4,15 @@
 
 Public URL: https://neyham.github.io/moshvr/privacy/
 
-moshVR is a terminal you run on your own Meta Quest headset. The developer of
-moshVR does not operate accounts, analytics, or a backend that receives your
-SSH sessions, passwords, keys, or recordings.
+moshVR is a terminal you run on your own Meta Quest or PICO OS 6 headset. The
+developer of moshVR does not operate accounts, analytics, or a backend that
+receives your SSH sessions, passwords, keys, or recordings.
 
-This is not a claim that **no** software on the headset processes data. Meta
-Spatial SDK and Horizon OS may collect or receive technical information under
-Meta’s terms (including Meta Platform Technologies). The developer does not
-control that processing.
+This is not a claim that **no** software on the headset processes data. On Meta
+Quest, Meta Spatial SDK and Horizon OS may collect or receive technical
+information under Meta’s terms (including Meta Platform Technologies). On PICO
+OS 6, PICO Spatial SDK and PICO OS may collect or receive technical information
+under PICO’s terms. The developer does not control that processing.
 
 ## How to delete data
 
@@ -107,12 +108,13 @@ developer to delete on request. Product page: https://neyham.github.io/moshvr/
   upload if you have consented.
 
 - **On-headset speech (0.1.2 and later).** With no cloud API key, MIC uses the
-  Quest’s built-in on-device speech recognizer (Android `SpeechRecognizer`,
-  on-device only). Speech is turned into text on the headset by Horizon OS
-  under Meta’s terms; moshVR does not record, store or upload the audio, and
-  never falls back to a network recognizer. The recognized text goes into the
-  composer and is sent to your SSH host only when you press Enter.
-  If the headset has no on-device recognizer, MIC opens the system keyboard.
+  headset’s built-in on-device speech recognizer (Android `SpeechRecognizer`,
+  on-device only) when available. Speech is turned into text on the headset by
+  the headset OS (Horizon OS on Quest or PICO OS on PICO) under the platform
+  vendor’s terms; moshVR does not record, store or upload the audio, and never
+  falls back to a network recognizer. The recognized text goes into the composer
+  and is sent to your SSH host only when you press Enter. If the headset has no
+  on-device recognizer, MIC opens the system keyboard.
 
   In 0.1.1, with no key, in-app MIC does not record. Quest keyboard dictation,
   if you use it, is handled by Horizon OS under Meta’s terms.
@@ -124,9 +126,10 @@ developer to delete on request. Product page: https://neyham.github.io/moshvr/
   for a cloud recording when you have added a key, or (0.1.2 and later) so the
   headset’s on-device recognizer can listen. The terminal works without a
   microphone.
-- **com.oculus.permission.HAND_TRACKING** — optional hand tracking /
-  microgestures in immersive mode.
-- **com.oculus.permission.RENDER_MODEL** — optional controller render models.
+- **com.oculus.permission.HAND_TRACKING** (Meta Quest build only) — optional
+  hand tracking / microgestures in immersive mode.
+- **com.oculus.permission.RENDER_MODEL** (Meta Quest build only) — optional
+  controller render models.
 
 The app does not use `ACCESS_NETWORK_STATE` or `MODIFY_AUDIO_SETTINGS`.
 

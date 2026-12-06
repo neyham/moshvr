@@ -1,10 +1,13 @@
 package dev.neyham.moshvr.pico
 
 import android.content.Context
+import android.graphics.Canvas
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +44,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -307,6 +311,7 @@ fun PicoTerminalPane(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .clipToBounds()
                     .scrollable(stickScroll, Orientation.Vertical)
                     .pointerInput(Unit) {
                         awaitPointerEventScope {
@@ -324,10 +329,10 @@ fun PicoTerminalPane(
                     },
             ) {
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().clipToBounds(),
                     factory = { ctx ->
                         val client = PicoTerminalViewClient(ctx, keys, onFontSizeDelta)
-                        TerminalView(ctx, null).apply {
+                        val tv = TerminalView(ctx, null).apply {
                             client.view = this
                             setTerminalViewClient(client)
                             setTextSize(fontSizePx)
@@ -338,8 +343,29 @@ fun PicoTerminalPane(
                             isFocusableInTouchMode = true
                             tag = fontSizePx
                         }
+                        // PICO Spatial Compose does not clip AndroidView's shared canvas before draw(),
+                        // so TerminalRenderer.canvas.drawColor() would otherwise wipe sibling chrome above it.
+                        object : FrameLayout(ctx) {
+                            override fun dispatchDraw(canvas: Canvas) {
+                                val saved = canvas.save()
+                                canvas.clipRect(0, 0, width, height)
+                                super.dispatchDraw(canvas)
+                                canvas.restoreToCount(saved)
+                            }
+                        }.apply {
+                            clipChildren = true
+                            clipToPadding = true
+                            addView(
+                                tv,
+                                FrameLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                ),
+                            )
+                        }
                     },
-                    update = { v ->
+                    update = { container ->
+                        val v = container.getChildAt(0) as TerminalView
                         terminalView = v
                         v.keepScreenOn = keepScreenOn
                         if (v.tag != fontSizePx) {
@@ -684,7 +710,7 @@ private fun PicoComposerBar(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { submit() }),
             )
-            PicoChip(label = "SEND", selected = true, onClick = { submit() })
+            PicoChip(label = "SEND", selected = true, showCheck = false, onClick = { submit() })
         }
         if (status != null) {
             Text(

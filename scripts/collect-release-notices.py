@@ -3,11 +3,15 @@
 This is an inventory, not a conclusion of license compatibility/completeness.
 """
 from pathlib import Path
-import hashlib,io,json,re,zipfile,xml.etree.ElementTree as ET
+import argparse,hashlib,io,json,re,zipfile,xml.etree.ElementTree as ET
+ap=argparse.ArgumentParser()
+ap.add_argument('--module',choices=['app','app-pico'],default='app')
+args=ap.parse_args()
 ROOT=Path(__file__).resolve().parents[1]
 E=ROOT/'build/reports/release-inventory'
-OUT=ROOT/'app/src/main/assets/legal'
-rows=json.loads((E/'release-dependencies.json').read_text())
+suffix='-pico' if args.module=='app-pico' else ''
+OUT=ROOT/args.module/'src/main/assets/legal'
+rows=json.loads((E/f'release-dependencies{suffix}.json').read_text())
 blocks={};licenses=[]
 def inspect(data,source):
     try:
@@ -28,9 +32,10 @@ for row in rows:
         names=[{'name':x.findtext('m:name',default='',namespaces=ns),'url':x.findtext('m:url',default='',namespaces=ns)} for x in root.findall('m:licenses/m:license',ns)]
         licenses.append({'coordinate':row['coordinate'],'declared_licenses':names,'pom_sha256':row['sha256']})
     else: inspect(p.read_bytes(),row['coordinate'])
-text=['# Resolved release dependency notices\n\nGenerated from the cached artifacts listed in the release inventory. All matching texts are retained; duplicate texts share attribution. This does not resolve GPL/Meta SDK compatibility or missing native dependency provenance.\n']
+sdk_label='PICO SDK' if args.module=='app-pico' else 'Meta SDK'
+text=[f'# Resolved release dependency notices\n\nGenerated from the cached artifacts listed in the release inventory. All matching texts are retained; duplicate texts share attribution. This does not resolve GPL/{sdk_label} compatibility or missing native dependency provenance.\n']
 for b in blocks.values():
     text.append('\n## '+', '.join(b['sources'])+'\n\n'+b['text']+'\n')
 (OUT/'DEPENDENCY-NOTICES.txt').write_text('\n'.join(text))
-(E/'license-inventory.json').write_text(json.dumps({'pom_declarations':licenses,'notice_texts':len(blocks),'limitations':['POM licenses are publisher declarations, not a legal conclusion','Native static dependencies and patched font glyph licenses require separate provenance review','BOMs may have no license and do not themselves ship code']},indent=2)+'\n')
+(E/f'license-inventory{suffix}.json').write_text(json.dumps({'pom_declarations':licenses,'notice_texts':len(blocks),'limitations':['POM licenses are publisher declarations, not a legal conclusion','Native static dependencies and patched font glyph licenses require separate provenance review','BOMs may have no license and do not themselves ship code']},indent=2)+'\n')
 print(f'{len(blocks)} distinct notice texts, {len(licenses)} POMs inventoried')
