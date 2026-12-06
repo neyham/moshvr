@@ -29,7 +29,7 @@ STRIP="$TOOLCHAIN/bin/llvm-strip"
 PREBUILT="$SCRIPT_DIR/prebuilt"
 UPSTREAM="$SCRIPT_DIR/upstream"
 OUT="$SCRIPT_DIR/out"
-JNILIBS="$PROJECT_DIR/app/src/main/jniLibs/arm64-v8a"
+JNILIBS="$PROJECT_DIR/core/src/main/jniLibs/arm64-v8a"
 
 # 1. Fetch prebuilt static libraries
 if [ ! -d "$PREBUILT/android-libs" ]; then

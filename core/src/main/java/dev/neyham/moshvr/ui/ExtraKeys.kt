@@ -1,8 +1,11 @@
 package dev.neyham.moshvr.ui
 
+import dev.neyham.moshvr.data.NavRouter
+
 sealed class ExtraKeyAction {
     data class Write(val payload: String) : ExtraKeyAction()
     data class KeyCode(val code: Int) : ExtraKeyAction()
+    data class NavHorizontal(val direction: Int) : ExtraKeyAction()
     data object ToggleCtrl : ExtraKeyAction()
     data object ToggleAlt : ExtraKeyAction()
     data object Mic : ExtraKeyAction()
@@ -19,23 +22,26 @@ data class ExtraKeySpec(
 
 /** Fixed extra-key row. MIC is first so voice is a shortcut, not only the composer icon. */
 object ExtraKeys {
-    const val PAGE_ROWS = 15
+    const val PAGE_ROWS = NavRouter.DEFAULT_PAGE_ROWS
+
+    /** Standard xterm BackTab (Shift+Tab), used by Claude Code / Codex / OpenCode to cycle modes. */
+    const val SHIFT_TAB = "\u001b[Z"
 
     val catalog: List<ExtraKeySpec> = listOf(
         ExtraKeySpec("mic", "MIC", ExtraKeyAction.Mic),
         ExtraKeySpec("enter", "⏎ ENTER", ExtraKeyAction.Write("\r")),
         ExtraKeySpec("keyb", "KEYB", ExtraKeyAction.Keyboard),
         ExtraKeySpec("esc", "ESC", ExtraKeyAction.Write("\u001b")),
-        ExtraKeySpec("slash", "/", ExtraKeyAction.Write("/")),
+        ExtraKeySpec("shift-tab", "⇧TAB", ExtraKeyAction.Write(SHIFT_TAB)),
         ExtraKeySpec("tab", "TAB", ExtraKeyAction.Write("\t")),
         ExtraKeySpec("ctrl", "CTRL", ExtraKeyAction.ToggleCtrl),
         ExtraKeySpec("alt", "ALT", ExtraKeyAction.ToggleAlt),
-        ExtraKeySpec("left", "◀TAB", ExtraKeyAction.Write(HerdrKeys.prevTab)),
-        // The stick now switches workspaces, so these scroll a page at a time.
-        ExtraKeySpec("down", "PgDn", ExtraKeyAction.Scroll(ExtraKeys.PAGE_ROWS)),
-        ExtraKeySpec("up", "PgUp", ExtraKeyAction.Scroll(-ExtraKeys.PAGE_ROWS)),
-        ExtraKeySpec("right", "TAB▶", ExtraKeyAction.Write(HerdrKeys.nextTab)),
         ExtraKeySpec("ctrl-c", "^C", ExtraKeyAction.Write("\u0003")),
+        ExtraKeySpec("left", "◀TAB", ExtraKeyAction.NavHorizontal(-1)),
+        ExtraKeySpec("right", "TAB▶", ExtraKeyAction.NavHorizontal(1)),
+        ExtraKeySpec("slash", "/", ExtraKeyAction.Write("/")),
+        ExtraKeySpec("up", "PgUp", ExtraKeyAction.Scroll(-PAGE_ROWS)),
+        ExtraKeySpec("down", "PgDn", ExtraKeyAction.Scroll(PAGE_ROWS)),
     )
 
     /** The keys used most in a headset; pinned large at the right edge so they never scroll away. */
@@ -56,26 +62,14 @@ object ExtraKeys {
             else -> spec.label
         }
 
+    fun modifierLabel(base: String, mode: LatchMode): String =
+        if (mode == LatchMode.LOCKED) "$base🔒" else base
+
     fun micLabel(recording: Boolean, transcribing: Boolean): String = when {
         transcribing -> "WAIT"
         recording -> "STOP"
         else -> "MIC"
     }
-}
-
-/** Default herdr prefix is ctrl+b, then p/n for previous/next tab. */
-object HerdrKeys {
-    const val PREFIX = "\u0002"
-    const val prevTab = PREFIX + "p"
-    const val nextTab = PREFIX + "n"
-
-    fun tabChord(direction: Int): String = if (direction < 0) prevTab else nextTab
-
-    /** herdr binds prefix+up / prefix+down to previous / next workspace. */
-    const val prevWorkspace = PREFIX + "\u001b[A"
-    const val nextWorkspace = PREFIX + "\u001b[B"
-
-    fun workspaceChord(direction: Int): String = if (direction < 0) prevWorkspace else nextWorkspace
 }
 
 /** 2D home panel (~1180×720). 42 px looked like a poster; 22 is a normal terminal. */
@@ -100,6 +94,11 @@ object PanelLayout {
 object SessionChrome {
     fun tabTitle(title: String, finished: Boolean): String =
         if (finished) "[dead] $title" else title
+
+    fun tabTitle(title: String, finished: Boolean, agentBadge: String?): String {
+        val base = tabTitle(title, finished)
+        return if (finished || agentBadge.isNullOrBlank()) base else "$base · $agentBadge"
+    }
 
     fun cycleIndex(currentIndex: Int, size: Int, direction: Int): Int {
         if (size <= 0) return -1

@@ -2,16 +2,17 @@ package dev.neyham.moshvr.session
 
 import android.os.Handler
 import android.os.Looper
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Android UI facade over [HostKeyGate]. Only the gate listener publishes. */
 object HostKeyPrompt {
     val gate = HostKeyGate()
 
-    var current by mutableStateOf<HostKeyGate.Request?>(null)
-        private set
+    private val _current = MutableStateFlow<HostKeyGate.Request?>(null)
+    val currentFlow: StateFlow<HostKeyGate.Request?> = _current.asStateFlow()
+    val current: HostKeyGate.Request? get() = _current.value
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -24,7 +25,7 @@ object HostKeyPrompt {
                 main.post(action)
             }
         },
-        onApplied = { live -> current = live },
+        onApplied = { live -> _current.value = live },
     )
 
     fun await(

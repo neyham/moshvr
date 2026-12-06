@@ -85,9 +85,12 @@ class ReviewFixesTest {
         }
     }
 
-    private fun read(path: String): String =
-        listOf(File(path), File(path.removePrefix("app/"))).firstOrNull { it.exists() }?.readText()
+    private fun read(path: String): String {
+        val rel = path.removePrefix("app/")
+        return listOf(File(path), File(rel), File("../core/$rel"), File("core/$rel"), File("../$path"))
+            .firstOrNull { it.exists() }?.readText()
             ?: error("missing $path")
+    }
 }
 
 /** Regressions from the second 2026-10-11 review pass. */
@@ -102,9 +105,12 @@ class ConnectFlowReviewTest {
 
     @Test
     fun writerStartsBeforeTheStartupCommandAndSizeIsResent() {
-        val src = File("src/main/java/dev/neyham/moshvr/session/TransportTerminalSession.kt")
-            .takeIf { it.exists() }
-            ?: File("app/src/main/java/dev/neyham/moshvr/session/TransportTerminalSession.kt")
+        val src = listOf(
+            File("../core/src/main/java/dev/neyham/moshvr/session/TransportTerminalSession.kt"),
+            File("core/src/main/java/dev/neyham/moshvr/session/TransportTerminalSession.kt"),
+            File("src/main/java/dev/neyham/moshvr/session/TransportTerminalSession.kt"),
+            File("app/src/main/java/dev/neyham/moshvr/session/TransportTerminalSession.kt"),
+        ).first { it.exists() }
         val text = src.readText()
         assertTrue(text.indexOf("startWriterThread(s)") < text.indexOf("StartupCommand.typedLine"))
         assertTrue(text.contains("transport.resize(this.columns, this.rows)"))
@@ -114,9 +120,12 @@ class ConnectFlowReviewTest {
 /** Regressions from the third 2026-10-11 review pass. */
 class InputSafetyReviewTest {
 
-    private fun read(path: String): String =
-        listOf(File(path), File(path.removePrefix("app/")), File("../$path")).firstOrNull { it.exists() }?.readText()
+    private fun read(path: String): String {
+        val rel = path.removePrefix("app/")
+        return listOf(File(path), File(rel), File("../core/$rel"), File("core/$rel"), File("../$path"))
+            .firstOrNull { it.exists() }?.readText()
             ?: error("missing $path")
+    }
 
     @Test
     fun controllerInputNeedsAVisibleTerminal() {
@@ -148,9 +157,12 @@ class InputSafetyReviewTest {
 /** Regressions from the agy / grok reviews (2026-10-11). */
 class AgyGrokReviewTest {
 
-    private fun read(path: String): String =
-        listOf(File(path), File(path.removePrefix("app/"))).firstOrNull { it.exists() }?.readText()
+    private fun read(path: String): String {
+        val rel = path.removePrefix("app/")
+        return listOf(File(path), File(rel), File("../core/$rel"), File("core/$rel"), File("../$path"))
+            .firstOrNull { it.exists() }?.readText()
             ?: error("missing $path")
+    }
 
     @Test
     fun keepAlivePingsTheSessionNotTheConnection() {
@@ -183,6 +195,8 @@ class MoshBootstrapDeadlineTest {
     @Test
     fun bootstrapHasAWatchdogAndKeepsOutputOnTimeout() {
         val src = listOf(
+            File("../core/src/main/java/dev/neyham/moshvr/session/MoshBootstrap.kt"),
+            File("core/src/main/java/dev/neyham/moshvr/session/MoshBootstrap.kt"),
             File("src/main/java/dev/neyham/moshvr/session/MoshBootstrap.kt"),
             File("app/src/main/java/dev/neyham/moshvr/session/MoshBootstrap.kt"),
         ).first { it.exists() }.readText()
@@ -195,9 +209,12 @@ class MoshBootstrapDeadlineTest {
 /** Regressions from the 2026-10-17 agy review. */
 class AgyFollowUpReviewTest {
 
-    private fun read(path: String): String =
-        listOf(File(path), File(path.removePrefix("app/")), File("../$path")).firstOrNull { it.exists() }?.readText()
+    private fun read(path: String): String {
+        val rel = path.removePrefix("app/")
+        return listOf(File(path), File(rel), File("../core/$rel"), File("core/$rel"), File("../$path"))
+            .firstOrNull { it.exists() }?.readText()
             ?: error("missing $path")
+    }
 
     @Test
     fun immersiveSticksNeverReachTheActivityShortcuts() {
@@ -246,43 +263,10 @@ class AgyFollowUpReviewTest {
     }
 
     @Test
-    fun bootstrapOutputIsBounded() {
-        val keep = dev.neyham.moshvr.session.MoshBootstrap.KEEP_BYTES
-        val b = java.io.ByteArrayOutputStream()
-        repeat(100) {
-            b.write(ByteArray(8192) { 'x'.code.toByte() })
-            dev.neyham.moshvr.session.MoshBootstrap.keepTail(b)
-            assertTrue(b.size() <= keep * 2)
-        }
-        b.write("MOSH CONNECT 60001 abcdefghijklmnopqrstuv\n".toByteArray())
-        dev.neyham.moshvr.session.MoshBootstrap.keepTail(b)
-        assertTrue(dev.neyham.moshvr.session.MoshBootstrap.CONNECT_RE.containsMatchIn(b.toString("UTF-8")))
-    }
-
-    @Test
     fun closingATabAbortsItsBootstrap() {
         val src = read("app/src/main/java/dev/neyham/moshvr/session/MoshTerminalSession.kt")
         assertTrue(src.contains("bootstrapAbort.abort()"))
         assertTrue(read("app/src/main/java/dev/neyham/moshvr/session/MoshBootstrap.kt").contains("abort.attach(conn)"))
-    }
-
-    @Test
-    fun terminfoCountsAsInstalledOnlyWhenComplete() {
-        val root = java.nio.file.Files.createTempDirectory("terminfo").toFile()
-        try {
-            val installer = dev.neyham.moshvr.session.TerminfoInstaller
-            assertFalse(installer.complete(root))
-            File(root, "x").mkdirs()
-            File(root, "x/xterm-256color").writeText("ti")
-            assertFalse(installer.complete(root))
-            File(root, "78").mkdirs()
-            File(root, "78/xterm-256color").writeText("")
-            assertFalse(installer.complete(root))
-            File(root, "78/xterm-256color").writeText("ti")
-            assertTrue(installer.complete(root))
-        } finally {
-            root.deleteRecursively()
-        }
     }
 
     @Test

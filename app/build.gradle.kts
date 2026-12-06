@@ -24,8 +24,8 @@ android {
     applicationId = "dev.neyham.moshvr"
     minSdk = 34 // Horizon OS is Android 14 (API 34)
     targetSdk = 34
-    versionCode = 5
-    versionName = "0.1.4"
+    versionCode = 6
+    versionName = "0.2.0"
     testInstrumentationRunner = "dev.neyham.moshvr.DeviceConnectionProbe"
     // Quest runtime and both app-owned native components are arm64 only.
     ndk { abiFilters += "arm64-v8a" }
@@ -80,6 +80,7 @@ android {
 }
 
 dependencies {
+  implementation(project(":core"))
   implementation(project(":terminal-emulator"))
   implementation(project(":terminal-view"))
 

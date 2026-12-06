@@ -24,8 +24,8 @@ reattach to the same remote workspace even if the local app process stopped.
 | Grip, hold | Talk; release to finish |
 | A | Enter (sends the dictated text if there is any) |
 | B | Backspace; while talking, cancel |
-| Stick ← / → | Previous / next herdr tab (`Ctrl+B p` / `Ctrl+B n`) |
-| Stick ↑ / ↓ | Previous / next herdr workspace (`Ctrl+B ↑` / `Ctrl+B ↓`) |
+| Stick ← / → | Horizontal navigation (default: previous / next moshVR tab; configurable in Settings) |
+| Stick ↑ / ↓ | Vertical navigation (default: Page Up / Page Down; configurable in Settings) |
 | Stick click | Ctrl+C — only with the stick centred, sent on release |
 
 | Left controller | Action |
@@ -50,15 +50,22 @@ to the bottom. Tap **[ ? ]** in the top bar for this list inside the app.
 | [ MOVE ] | Then grip the wall to move it; tap again when done |
 | A− / A+ | Adjust terminal text size |
 | 🎤 MIC · ⌨ KEYB · ⏎ ENTER | Large keys at the right of the bottom bar |
-| Extra-key row | Esc, `/`, Tab, Ctrl, Alt, herdr ◀TAB / TAB▶, PgUp / PgDn, ^C |
-| 2D: controller stick | ← / → herdr tab, ↑ / ↓ herdr workspace |
+| Extra-key row | Esc, `⇧TAB` (Shift+Tab), Tab, Ctrl / Alt (tap once or double-tap to lock), `^C`, `◀TAB / TAB▶`, `/`, PgUp / PgDn |
+| 2D: controller stick | ← / → horizontal nav, ↑ / ↓ vertical nav (follows active Navigation Preset) |
 | Immersive thumb swipe | Switch local session tabs |
 | Immersive thumb tap | Toggle the digital-rain construct |
 
-The herdr shortcuts send its default `Ctrl+B` prefix; outside herdr they reach
-the shell as plain keystrokes (tmux uses `Ctrl+B p` / `n` for windows too).
-They are separate from local moshVR session tabs. Mouse events depend on the
-remote application enabling terminal mouse tracking.
+### Navigation presets (Settings or per-host override)
+
+Choose how the right stick and `◀TAB / TAB▶` behave in **Settings → Navigation preset** (or override per host in **Edit host**):
+
+- **Local tabs (default)**: `← / →` switches moshVR's own session tabs; `↑ / ↓` scrolls a page (`PgUp / PgDn`). Works with any SSH host with no server-side multiplexer.
+- **tmux**: `← / →` switches windows (`prefix + p / n`); `↑ / ↓` switches sessions (`prefix + ( / )`). Choose your tmux prefix (`Ctrl+B`, `Ctrl+A`, `Ctrl+Space`, or `Ctrl+G`).
+- **Zellij**: sends non-modal `Alt + ← / → / ↑ / ↓` (`MoveFocusOrTab` / `MoveFocus`).
+- **Herdr TUI (legacy)**: sends `Ctrl+B p / n` and `Ctrl+B ↑ / ↓`.
+- **Custom sequences**: define your own escape sequences (supports `^A..^Z`, `\e`, `\xHH`).
+
+Mouse events depend on the remote application enabling terminal mouse tracking.
 
 When a connection drops (for example after the headset sleeps), the terminal
 says so; press Enter to reconnect in the same tab.

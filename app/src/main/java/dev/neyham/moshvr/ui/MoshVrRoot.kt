@@ -11,12 +11,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +34,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
+import dev.neyham.moshvr.data.NavOutcome
+import dev.neyham.moshvr.data.NavRouter
 import dev.neyham.moshvr.data.ProfileStore
 import dev.neyham.moshvr.data.SettingsStore
 import dev.neyham.moshvr.session.HostKeyPrompt
@@ -58,31 +63,76 @@ fun MoshVrRoot(
 ) {
     var spatialDialogOpen by remember { mutableStateOf(false) }
     var profiles by remember { mutableStateOf(profileStore.load()) }
+    var settings by remember { mutableStateOf(settingsStore.load()) }
     var showHome by rememberSaveable { mutableStateOf(startOnHome) }
     var showSettings by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showShortcuts by remember { mutableStateOf(false) }
     var knownHosts by remember { mutableStateOf(sessionManager.knownHosts.list()) }
     var saveError by remember { mutableStateOf<String?>(null) }
+    var navHint by remember { mutableStateOf<String?>(null) }
+    var navHintSeq by remember { mutableIntStateOf(0) }
+    fun showNavHint(message: String) {
+        navHint = message
+        navHintSeq++
+    }
+    LaunchedEffect(navHintSeq) {
+        if (navHint != null) {
+            delay(1_800)
+            navHint = null
+        }
+    }
     // Stores refuse to overwrite a file they could not read or set aside; tell the user.
     fun saving(block: () -> Unit) {
         runCatching(block).onFailure { saveError = it.message ?: "Could not save" }
     }
     var fontSizePx by rememberSaveable { mutableIntStateOf(initialFontSizePx) }
-    DisposableEffect(sessionManager) {
+
+    fun applyNavOutcome(outcome: NavOutcome) {
+        val open = sessionManager.active ?: return
+        when (outcome) {
+            is NavOutcome.CycleLocalTab -> {
+                if (sessionManager.sessions.size <= 1) {
+                    showNavHint("1 tab · tap + to add")
+                } else {
+                    sessionManager.cycleActive(outcome.direction)
+                    sessionManager.active?.client?.view?.requestFocus()
+                }
+            }
+            is NavOutcome.PageScroll -> {
+                open.client.view?.scrollLines(outcome.rows)
+                showNavHint(if (outcome.rows < 0) "PgUp" else "PgDn")
+            }
+            is NavOutcome.WriteBytes -> {
+                open.session.write(outcome.payload)
+            }
+        }
+    }
+
+    fun dispatchHorizontalNav(dir: Int) {
+        if (!VoicePtt.hasTerminal()) return
+        val preset = NavRouter.effectivePreset(settings, sessionManager.active?.profile)
+        applyNavOutcome(NavRouter.resolveHorizontal(preset, dir, settings.tmuxPrefix, settings.customNav))
+    }
+
+    fun dispatchVerticalNav(dir: Int) {
+        if (!VoicePtt.hasTerminal()) return
+        val preset = NavRouter.effectivePreset(settings, sessionManager.active?.profile)
+        applyNavOutcome(
+            NavRouter.resolveVertical(preset, dir, ExtraKeys.PAGE_ROWS, settings.tmuxPrefix, settings.customNav),
+        )
+    }
+
+    DisposableEffect(sessionManager, settings) {
         // Only while a terminal is on screen, not into a session hidden behind the connections list.
-        val cycle: (Int) -> Unit = { dir ->
-            if (VoicePtt.hasTerminal()) sessionManager.active?.session?.write(HerdrKeys.tabChord(dir))
-        }
-        val workspace: (Int) -> Unit = { dir ->
-            if (VoicePtt.hasTerminal()) sessionManager.active?.session?.write(HerdrKeys.workspaceChord(dir))
-        }
+        val cycle: (Int) -> Unit = { dir -> dispatchHorizontalNav(dir) }
+        val vertical: (Int) -> Unit = { dir -> dispatchVerticalNav(dir) }
         StickChrome.bindCycleTab(cycle)
-        StickChrome.bindCycleWorkspace(workspace)
+        StickChrome.bindCycleWorkspace(vertical)
         // 2D↔VR handoff disposes the old root after the new one binds; don't unbind the new one.
         onDispose {
             StickChrome.unbindCycleTab(cycle)
-            StickChrome.unbindCycleWorkspace(workspace)
+            StickChrome.unbindCycleWorkspace(vertical)
         }
     }
 
@@ -123,6 +173,10 @@ fun MoshVrRoot(
                     )
                 }
 
+            val sessions by sessionManager.sessionsFlow.collectAsState()
+            val activeSessionId by sessionManager.activeSessionIdFlow.collectAsState()
+            val active = sessions.firstOrNull { it.id == activeSessionId }
+
             Column(modifier = rootModifier) {
                 // Top bar: tabs + actions
                 Row(
@@ -136,15 +190,18 @@ fun MoshVrRoot(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        sessionManager.sessions.forEach { open ->
-                            val selected = !showHome && sessionManager.activeSessionId == open.id
+                        sessions.forEach { open ->
+                            val title by open.titleFlow.collectAsState()
+                            val finished by open.finishedFlow.collectAsState()
+                            val agentKind by open.agentKindFlow.collectAsState()
+                            val selected = !showHome && activeSessionId == open.id
                             ChromeText(
-                                SessionChrome.tabTitle(open.title, open.finished),
+                                SessionChrome.tabTitle(title, finished, agentKind?.shortName),
                                 if (selected) MoshVrColors.Green else MoshVrColors.TextSecondary,
                             ) {
                                 sessionManager.activeSessionId = open.id
                                 showHome = false
-                                sessionManager.sessions.firstOrNull { it.id == open.id }?.client?.view?.requestFocus()
+                                sessionManager.find(open.id)?.client?.view?.requestFocus()
                             }
                             ChromeText("×", MoshVrColors.TextSecondary) { sessionManager.close(open.id) }
                         }
@@ -162,7 +219,6 @@ fun MoshVrRoot(
                     ChromeText(modeSwitchLabel, MoshVrColors.Green, onClick = onModeSwitch)
                 }
 
-                val active = sessionManager.active
                 if (showHome || active == null) {
                     ConnectionsScreen(
                         profiles = profiles,
@@ -170,7 +226,12 @@ fun MoshVrRoot(
                             sessionManager.open(profile)
                             showHome = false
                         },
-                        onSave = { saving { profiles = profileStore.upsert(it) } },
+                        onSave = {
+                            saving {
+                                profiles = profileStore.upsert(it)
+                                sessionManager.updateProfile(it)
+                            }
+                        },
                         onDelete = { saving { profiles = profileStore.delete(it) } },
                         modifier = Modifier.weight(1f),
                     )
@@ -179,6 +240,8 @@ fun MoshVrRoot(
                         open = active,
                         fontSizePx = fontSizePx,
                         onFontSizeDelta = { delta -> fontSizePx = (fontSizePx + delta).coerceIn(14, 64) },
+                        onNavHorizontal = { dir -> dispatchHorizontalNav(dir) },
+                        externalHint = navHint,
                         settingsStore = settingsStore,
                         modifier = Modifier.weight(1f),
                     )
@@ -201,8 +264,11 @@ fun MoshVrRoot(
                     current = settingsStore.load(),
                     knownHosts = knownHosts,
                     onDismiss = { showSettings = false },
-                    onSave = {
-                        saving { settingsStore.save(it) }
+                    onSave = { updated ->
+                        saving {
+                            settingsStore.save(updated)
+                            settings = updated
+                        }
                         showSettings = false
                     },
                     onForgetHost = { entry ->
@@ -223,9 +289,15 @@ fun MoshVrRoot(
                 AboutDialog(onDismiss = { showAbout = false })
             }
             if (showShortcuts) {
-                ShortcutsDialog(onDismiss = { showShortcuts = false })
+                val activePreset = NavRouter.effectivePreset(settings, sessionManager.active?.profile)
+                ShortcutsDialog(
+                    preset = activePreset,
+                    tmuxPrefix = settings.tmuxPrefix,
+                    onDismiss = { showShortcuts = false },
+                )
             }
-            HostKeyPrompt.current?.let { request ->
+            val hostKeyRequest by HostKeyPrompt.currentFlow.collectAsState()
+            hostKeyRequest?.let { request ->
                 HostKeyConfirmDialog(
                     request = request,
                     onRespond = { accepted -> HostKeyPrompt.respond(request.id, accepted) },

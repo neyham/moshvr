@@ -141,7 +141,11 @@ class StorePrepRegressionTest {
     }
 
     private fun readNearby(vararg candidates: String): String {
-        val file = candidates.map(::File).firstOrNull { it.exists() }
+        val coreFallbacks = candidates.flatMap { c ->
+            val rel = c.removePrefix("app/")
+            listOf("../core/$rel", "core/$rel")
+        }
+        val file = (candidates.toList() + coreFallbacks).map(::File).firstOrNull { it.exists() }
             ?: error("missing ${candidates.toList()}")
         return file.readText()
     }

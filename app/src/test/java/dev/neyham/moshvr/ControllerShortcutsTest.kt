@@ -25,7 +25,7 @@ class ControllerShortcutsTest {
     }
 
     @Test
-    fun rightHandTalksSendsAndSwitchesHerdr() {
+    fun rightHandTalksSendsAndSwitchesNavigation() {
         val c = ControllerShortcuts()
         assertEquals(listOf(ControllerAction.TalkStart), c.update(Pad.GRIP_R, 0))
         assertEquals(emptyList<ControllerAction>(), c.update(Pad.GRIP_R, 16))
@@ -34,10 +34,10 @@ class ControllerShortcutsTest {
         assertEquals(emptyList<ControllerAction>(), c.update(Pad.A, 64)) // held: once only
         assertEquals(listOf(ControllerAction.Backspace), c.update(Pad.B, 80))
         assertTrue(c.update(Pad.R_LEFT, 96).isEmpty()) // settling
-        assertEquals(listOf(ControllerAction.HerdrTab(-1)), c.update(Pad.R_LEFT, 96 + ControllerShortcuts.RIGHT_SETTLE_MS))
+        assertEquals(listOf(ControllerAction.NavHorizontal(-1)), c.update(Pad.R_LEFT, 96 + ControllerShortcuts.RIGHT_SETTLE_MS))
         c.update(0, 200)
         c.update(Pad.R_DOWN, 210)
-        assertEquals(listOf(ControllerAction.HerdrWorkspace(1)), c.update(Pad.R_DOWN, 300))
+        assertEquals(listOf(ControllerAction.NavVertical(1)), c.update(Pad.R_DOWN, 300))
         c.update(0, 310)
         // Ctrl+C on release of a clean click, once the stick has been centred a while.
         assertTrue(c.update(Pad.R_CLICK, 310 + ControllerShortcuts.CLICK_QUIET_MS).isEmpty())
@@ -111,7 +111,7 @@ class ControllerShortcutsTest {
         // Pushed up, the side axis brushing its threshold on the way, then wandering sideways.
         val push = listOf(Pad.R_UP or Pad.R_RIGHT, Pad.R_UP, Pad.R_UP, Pad.R_UP, Pad.R_UP, Pad.R_UP or Pad.R_LEFT, Pad.R_LEFT, Pad.R_LEFT, Pad.R_LEFT, Pad.R_UP)
         push.forEachIndexed { i, state -> all += c.update(state, i * 20L) }
-        assertEquals(listOf<ControllerAction>(ControllerAction.HerdrWorkspace(-1)), all)
+        assertEquals(listOf<ControllerAction>(ControllerAction.NavVertical(-1)), all)
         // Back to centre re-arms; a push that stays diagonal does nothing.
         all.clear()
         c.update(0, 200)
@@ -119,7 +119,7 @@ class ControllerShortcutsTest {
         assertTrue(all.isEmpty())
         c.update(0, 620)
         c.update(Pad.R_RIGHT, 640)
-        assertEquals(listOf(ControllerAction.HerdrTab(1)), c.update(Pad.R_RIGHT, 700))
+        assertEquals(listOf(ControllerAction.NavHorizontal(1)), c.update(Pad.R_RIGHT, 700))
     }
 
     @Test
@@ -165,7 +165,7 @@ class ShortcutsCheatsheetTest {
         val documented = dev.neyham.moshvr.ui.ShortcutsCheatsheet.sections
             .flatMap { it.rows }.joinToString(" ") { it.first }
         dev.neyham.moshvr.ui.ExtraKeys.catalog
-            .filter { it.id in setOf("ctrl-c", "up", "down") }
+            .filter { it.id in setOf("ctrl-c", "shift-tab", "up", "down") }
             .forEach { assertTrue(it.label, documented.contains(it.label)) }
     }
 }

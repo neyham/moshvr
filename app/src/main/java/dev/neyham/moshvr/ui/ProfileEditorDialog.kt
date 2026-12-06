@@ -29,6 +29,7 @@ import android.view.WindowManager
 import dev.neyham.moshvr.data.AuthMethod
 import dev.neyham.moshvr.data.CryptoStore
 import dev.neyham.moshvr.data.HostProfile
+import dev.neyham.moshvr.data.NavPreset
 import java.util.UUID
 
 @Composable
@@ -48,6 +49,7 @@ fun ProfileEditorDialog(
     var keyPassphrase by remember { mutableStateOf("") }
     var startupCommand by remember { mutableStateOf(initial?.startupCommand ?: "") }
     var useMosh by remember { mutableStateOf(initial?.useMosh ?: false) }
+    var navPresetOverride by remember { mutableStateOf(initial?.navPresetOverride) }
     var saveError by remember { mutableStateOf<String?>(null) }
     val window = MicPermission.findActivity(LocalContext.current)?.window
     DisposableEffect(showPrivateKey) {
@@ -171,19 +173,51 @@ fun ProfileEditorDialog(
                         color = MoshVrColors.TextSecondary,
                     )
                 }
+                Text("Navigation preset override", color = MoshVrColors.TextPrimary)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FilterChip(
+                        selected = navPresetOverride == null,
+                        onClick = { navPresetOverride = null },
+                        label = { Text("Global") },
+                    )
+                    NavPreset.entries.take(3).forEach { preset ->
+                        FilterChip(
+                            selected = navPresetOverride == preset,
+                            onClick = { navPresetOverride = preset },
+                            label = { Text(preset.shortLabel) },
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    NavPreset.entries.drop(3).forEach { preset ->
+                        FilterChip(
+                            selected = navPresetOverride == preset,
+                            onClick = { navPresetOverride = preset },
+                            label = { Text(preset.shortLabel) },
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (host.isBlank() || username.isBlank()) return@TextButton
+                    if (host.isBlank() || username.isBlank()) {
+                        saveError = "Host and username are required"
+                        return@TextButton
+                    }
+                    val parsedPort = port.trim().ifEmpty { "22" }.toIntOrNull()
+                    if (parsedPort == null || parsedPort !in 1..65535) {
+                        saveError = "Port must be between 1 and 65535"
+                        return@TextButton
+                    }
                     // The Android keystore can refuse to encrypt; say so instead of crashing.
                     val profile = runCatching {
                         HostProfile(
                         id = initial?.id ?: UUID.randomUUID().toString(),
                         name = name.trim(),
                         host = host.trim(),
-                        port = port.toIntOrNull() ?: 22,
+                        port = parsedPort,
                         username = username.trim(),
                         authMethod = authMethod,
                         encPassword = when {
@@ -203,6 +237,7 @@ fun ProfileEditorDialog(
                         },
                         startupCommand = startupCommand.trim().ifBlank { null },
                         useMosh = useMosh,
+                        navPresetOverride = navPresetOverride,
                         )
                     }.getOrElse {
                         saveError = "Could not encrypt the credentials: ${it.message ?: it.javaClass.simpleName}"

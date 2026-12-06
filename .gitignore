@@ -26,6 +26,7 @@ third_party/mosh/openssl/
 *.log
 __pycache__/
 app/src/main/jniLibs/
+core/src/main/jniLibs/
 
 # Local review and machine-only configuration
 .readme-preview.html

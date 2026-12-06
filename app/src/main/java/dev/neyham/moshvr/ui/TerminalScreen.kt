@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,9 +66,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.termux.terminal.KeyHandler
 import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
+import dev.neyham.moshvr.data.NavRouter
 import dev.neyham.moshvr.data.SettingsStore
 import dev.neyham.moshvr.session.OpenSession
 import dev.neyham.moshvr.session.ViewTerminalSessionClient
@@ -76,8 +79,29 @@ import dev.neyham.moshvr.voice.VoiceSession
 
 /** Ctrl/Alt latch state shared between the extra-keys row and the terminal view. */
 class ModifierKeysState {
-    var ctrl by mutableStateOf(false)
-    var alt by mutableStateOf(false)
+    private val ctrlLatch = SingleModifierLatch()
+    private val altLatch = SingleModifierLatch()
+
+    var ctrlMode by mutableStateOf(LatchMode.OFF)
+        private set
+    var altMode by mutableStateOf(LatchMode.OFF)
+        private set
+
+    val ctrl: Boolean get() = ctrlMode != LatchMode.OFF
+    val alt: Boolean get() = altMode != LatchMode.OFF
+
+    fun tapCtrl(nowMs: Long = android.os.SystemClock.uptimeMillis()) {
+        ctrlMode = ctrlLatch.tap(nowMs)
+    }
+
+    fun tapAlt(nowMs: Long = android.os.SystemClock.uptimeMillis()) {
+        altMode = altLatch.tap(nowMs)
+    }
+
+    fun consumeOneShot() {
+        ctrlMode = ctrlLatch.consumeOneShot()
+        altMode = altLatch.consumeOneShot()
+    }
 }
 
 class MoshVrTerminalViewClient(
@@ -124,8 +148,16 @@ class MoshVrTerminalViewClient(
         return TerminalPointer.shouldSwallowControllerKey(e.source, keyCode)
     }
 
-    override fun onKeyUp(keyCode: Int, e: KeyEvent) =
-        TerminalPointer.shouldSwallowControllerKey(e.source, keyCode)
+    override fun onKeyUp(keyCode: Int, e: KeyEvent): Boolean {
+        if (TerminalPointer.shouldSwallowControllerKey(e.source, keyCode)) return true
+        if (StickChrome.dispatchKey(e.source, keyCode, false, e.repeatCount, view, KeyOrigin.isTyped(e))) return true
+        // Non-character hardware keys (arrows, Tab, Del, Home/End) go through handleKeyCode()
+        // without calling onCodePoint(); clear one-shot ARMED latches here while preserving LOCKED.
+        if (TerminalPointer.shouldConsumeOneShotOnKeyUp(e.source, keyCode, KeyEvent.isModifierKey(keyCode))) {
+            keys.consumeOneShot()
+        }
+        return false
+    }
     override fun onLongPress(event: MotionEvent) = false
 
     override fun readControlKey() = keys.ctrl
@@ -134,9 +166,8 @@ class MoshVrTerminalViewClient(
     override fun readFnKey() = false
 
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean {
-        // One-shot modifier latches.
-        keys.ctrl = false
-        keys.alt = false
+        // Clear one-shot ARMED latches while keeping double-tapped LOCKED modifiers active.
+        keys.consumeOneShot()
         return false
     }
 
@@ -156,15 +187,27 @@ fun TerminalPane(
     open: OpenSession,
     fontSizePx: Int,
     onFontSizeDelta: (Int) -> Unit,
+    onNavHorizontal: (Int) -> Unit,
+    externalHint: String? = null,
     settingsStore: SettingsStore,
     modifier: Modifier = Modifier,
 ) {
-    val keys = remember { ModifierKeysState() }
+    // Scope modifier latch per tab so locking CTRL in one session never leaks into another.
+    val keys = remember(open.id) { ModifierKeysState() }
     var terminalView by remember { mutableStateOf<TerminalView?>(null) }
     var recording by remember { mutableStateOf(false) }
     var transcribing by remember { mutableStateOf(false) }
     var voiceStatus by remember { mutableStateOf<String?>(null) }
-    val composerText = open.composerDraft
+    // Synchronous Compose state drives TextField directly to avoid IME cursor jumps;
+    // external updates (voice dictation, controller backspace/send) flow back via LaunchedEffect.
+    var localDraft by remember(open.id) { mutableStateOf(open.composerDraft) }
+    val sharedDraft by open.composerDraftFlow.collectAsState()
+    LaunchedEffect(sharedDraft) {
+        if (sharedDraft != localDraft) localDraft = sharedDraft
+    }
+    val currentSession by open.sessionFlow.collectAsState()
+    val agentKind by open.agentKindFlow.collectAsState()
+    val agentStatus by open.agentStatusFlow.collectAsState()
     var composerOpen by remember { mutableStateOf(false) }
     var inputHint by remember { mutableStateOf<String?>(null) }
     var showSttConsent by remember { mutableStateOf(false) }
@@ -398,14 +441,14 @@ fun TerminalPane(
                         v.tag = fontSizePx
                         v.setTextSize(fontSizePx)
                     }
-                    if (v.mTermSession !== open.session) {
+                    if (v.mTermSession !== currentSession) {
                         // The previous tab keeps running in the background; it must stop driving
                         // this view, or its output snaps the current tab's scrollback to the bottom.
                         (v.mTermSession?.client as? ViewTerminalSessionClient)?.let { previous ->
                             if (previous !== open.client && previous.view === v) previous.view = null
                         }
                         open.client.view = v
-                        v.attachSession(open.session)
+                        v.attachSession(currentSession)
                     }
                     v.onExternalScroll = java.util.function.IntConsumer { rows ->
                         inputHint = if (rows < 0) "scroll ↑" else "scroll ↓"
@@ -416,9 +459,9 @@ fun TerminalPane(
             LaunchedEffect(open.id, terminalView) {
                 terminalView?.requestFocus()
             }
-            if (composerText.isNotEmpty()) {
+            if (localDraft.isNotEmpty()) {
                 Text(
-                    "▸ $composerText",
+                    "▸ $localDraft",
                     color = MoshVrColors.Green,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 20.sp,
@@ -429,10 +472,16 @@ fun TerminalPane(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
+            val agentHud = agentStatus?.let { status ->
+                val prefix = agentKind?.displayName
+                if (prefix != null) "$prefix · $status" else status
+            }
             val hud = when {
                 recording -> "REC  tap STOP"
                 transcribing -> "…"
+                externalHint != null -> externalHint
                 inputHint != null -> inputHint
+                agentHud != null -> agentHud
                 else -> null
             }
             if (hud != null) {
@@ -441,6 +490,8 @@ fun TerminalPane(
                     color = MoshVrColors.Green,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .background(Color(0xC0101612))
@@ -453,14 +504,25 @@ fun TerminalPane(
             micVoice = voice.needsMic,
             recording = recording,
             transcribing = transcribing,
-            onWrite = { open.session.write(it) },
-            onKeyCode = { code -> terminalView?.handleKeyCode(code, 0) },
+            onWrite = { payload ->
+                val modified = NavRouter.applyModifiersToWrite(payload, keys.ctrl, keys.alt)
+                open.session.write(modified)
+                keys.consumeOneShot()
+            },
+            onKeyCode = { code ->
+                var keyMod = 0
+                if (keys.ctrl) keyMod = keyMod or KeyHandler.KEYMOD_CTRL
+                if (keys.alt) keyMod = keyMod or KeyHandler.KEYMOD_ALT
+                terminalView?.handleKeyCode(code, keyMod)
+                keys.consumeOneShot()
+            },
+            onNavHorizontal = onNavHorizontal,
             onMic = { toggleTalk() },
             onCancelVoice = { voice.cancel() },
             onScroll = { rows -> terminalView?.scrollLines(rows) },
             onKeyboard = { toggleComposer() },
         )
-        if (composerOpen || composerText.isNotEmpty() || voiceStatus != null) {
+        if (composerOpen || localDraft.isNotEmpty() || voiceStatus != null) {
             LaunchedEffect(composerFocusRequests) {
                 if (composerFocusRequests == 0) return@LaunchedEffect
                 withFrameNanos { }
@@ -468,8 +530,11 @@ fun TerminalPane(
                 keyboard?.show()
             }
             CommandComposer(
-                text = composerText,
-                onTextChange = { open.composerDraft = it },
+                text = localDraft,
+                onTextChange = {
+                    localDraft = it
+                    open.composerDraft = it
+                },
                 recording = recording,
                 transcribing = transcribing,
                 status = voiceStatus,
@@ -495,6 +560,7 @@ private fun ExtraKeysRow(
     transcribing: Boolean,
     onWrite: (String) -> Unit,
     onKeyCode: (Int) -> Unit,
+    onNavHorizontal: (Int) -> Unit,
     onMic: () -> Unit,
     onCancelVoice: () -> Unit,
     onScroll: (Int) -> Unit,
@@ -504,8 +570,9 @@ private fun ExtraKeysRow(
         when (action) {
             ExtraKeyAction.Mic -> onMic()
             ExtraKeyAction.Keyboard -> onKeyboard()
-            ExtraKeyAction.ToggleCtrl -> keys.ctrl = !keys.ctrl
-            ExtraKeyAction.ToggleAlt -> keys.alt = !keys.alt
+            ExtraKeyAction.ToggleCtrl -> keys.tapCtrl()
+            ExtraKeyAction.ToggleAlt -> keys.tapAlt()
+            is ExtraKeyAction.NavHorizontal -> onNavHorizontal(action.direction)
             is ExtraKeyAction.Write -> onWrite(action.payload)
             is ExtraKeyAction.KeyCode -> onKeyCode(action.code)
             is ExtraKeyAction.Scroll -> onScroll(action.rows)
@@ -528,12 +595,20 @@ private fun ExtraKeysRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ExtraKeys.secondary.forEach { spec ->
-                val active = when (spec.action) {
-                    ExtraKeyAction.ToggleCtrl -> keys.ctrl
-                    ExtraKeyAction.ToggleAlt -> keys.alt
-                    else -> false
+                val (label, active, locked) = when (spec.action) {
+                    ExtraKeyAction.ToggleCtrl -> Triple(
+                        ExtraKeys.modifierLabel(spec.label, keys.ctrlMode),
+                        keys.ctrl,
+                        keys.ctrlMode == LatchMode.LOCKED,
+                    )
+                    ExtraKeyAction.ToggleAlt -> Triple(
+                        ExtraKeys.modifierLabel(spec.label, keys.altMode),
+                        keys.alt,
+                        keys.altMode == LatchMode.LOCKED,
+                    )
+                    else -> Triple(spec.label, false, false)
                 }
-                ExtraKey(spec.label, active = active) { run(spec.action) }
+                ExtraKey(label, active = active, locked = locked) { run(spec.action) }
             }
         }
         // Pinned at the right edge: same place every time, big enough to hit without aiming.
@@ -556,19 +631,30 @@ private fun ExtraKeysRow(
 private fun ExtraKey(
     label: String,
     active: Boolean = false,
+    locked: Boolean = false,
     primary: Boolean = false,
     minWidth: androidx.compose.ui.unit.Dp = 40.dp,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(if (primary) 10.dp else 6.dp)
     val edge = if (active || primary) MoshVrColors.Green else MoshVrColors.SurfaceBright
+    val fill = when {
+        locked -> MoshVrColors.Green
+        active -> MoshVrColors.SurfaceBright
+        else -> Color(0xFF0D1410)
+    }
+    val textColor = when {
+        locked -> Color.Black
+        active || primary -> MoshVrColors.Green
+        else -> MoshVrColors.TextSecondary
+    }
     Box(
         modifier = Modifier
             .heightIn(min = if (primary) 56.dp else 40.dp)
             .widthIn(min = minWidth)
             .clip(shape)
-            .background(if (active) MoshVrColors.SurfaceBright else Color(0xFF0D1410))
-            .border(if (primary) 2.dp else 1.dp, edge, shape)
+            .background(fill)
+            .border(if (primary || locked) 2.dp else 1.dp, edge, shape)
             .focusProperties { canFocus = false }
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -576,7 +662,7 @@ private fun ExtraKey(
     ) {
         Text(
             label,
-            color = if (active || primary) MoshVrColors.Green else MoshVrColors.TextSecondary,
+            color = textColor,
             fontFamily = FontFamily.Monospace,
             fontSize = if (primary) 16.sp else 11.sp,
         )

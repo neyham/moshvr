@@ -1,6 +1,6 @@
 # moshVR Privacy Policy
 
-*Last updated: 2026-10-23 (covers 0.1.1 and 0.1.2)*
+*Last updated: 2026-12-06 (covers 0.1.1 through 0.2.0)*
 
 Public URL: https://neyham.github.io/moshvr/privacy/
 
@@ -32,8 +32,8 @@ developer to delete on request. Product page: https://neyham.github.io/moshvr/
 
 ## Data stored on your device
 
-- **Host profiles** (hostname, port, username, optional startup command) in
-  app-private storage.
+- **Host profiles** (hostname, port, username, optional startup command, optional
+  navigation preset) in app-private storage.
 - **Secrets** (passwords, SSH private keys, optional speech API keys) are
   encrypted with an **Android Keystore-backed** AES-256-GCM key before they
   are written to disk. That is not a guarantee of StrongBox or TEE hardware
@@ -49,6 +49,10 @@ developer to delete on request. Product page: https://neyham.github.io/moshvr/
   uploaded by moshVR.
 - **Passthrough** is the system compositor. moshVR does not request camera
   permission and does not access or save raw camera or passthrough images.
+- **On-device terminal agent detection (0.2.0 and later)** inspects only the
+  visible terminal screen text locally in memory to display an optional tab badge
+  and spinner status for supported CLI coding agents. The inspected text is never
+  stored on disk or uploaded.
 
 ## Network connections the app makes
 

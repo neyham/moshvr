@@ -1,8 +1,8 @@
 pluginManagement {
   repositories {
-    mavenCentral()
-    google()
     gradlePluginPortal()
+    google()
+    mavenCentral()
   }
 }
 
@@ -16,6 +16,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "moshVR"
 
+include(":core")
 include(":app")
 include(":terminal-emulator")
 include(":terminal-view")

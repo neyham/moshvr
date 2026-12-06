@@ -22,7 +22,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.neyham.moshvr.data.AppSettings
 import dev.neyham.moshvr.data.CryptoStore
+import dev.neyham.moshvr.data.CustomNavSequences
 import dev.neyham.moshvr.data.KnownHostEntry
+import dev.neyham.moshvr.data.NavPreset
+import dev.neyham.moshvr.data.NavRouter
+import dev.neyham.moshvr.data.TmuxPrefix
 import dev.neyham.moshvr.voice.SttPolicy
 import dev.neyham.moshvr.voice.SpeechProvider
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +47,12 @@ fun SettingsDialog(
     var model by remember { mutableStateOf(current.transcriptionModel) }
     var baseUrl by remember { mutableStateOf(current.apiBaseUrl) }
     var keepScreenOn by remember { mutableStateOf(current.keepScreenOn) }
+    var navPreset by remember { mutableStateOf(current.navPreset) }
+    var tmuxPrefix by remember { mutableStateOf(current.tmuxPrefix) }
+    var customLeft by remember { mutableStateOf(current.customNav.left) }
+    var customRight by remember { mutableStateOf(current.customNav.right) }
+    var customUp by remember { mutableStateOf(current.customNav.up) }
+    var customDown by remember { mutableStateOf(current.customNav.down) }
     var sttConsent by remember { mutableStateOf(current.hasSpeechConsent) }
     var adultConfirmed by remember { mutableStateOf(current.hasSpeechConsent) }
     var saveError by remember { mutableStateOf<String?>(null) }
@@ -147,6 +157,66 @@ fun SettingsDialog(
                     Switch(checked = keepScreenOn, onCheckedChange = { keepScreenOn = it })
                     Text("  Keep screen on while the terminal is open", color = MoshVrColors.TextSecondary)
                 }
+                Text("Navigation preset (stick & ◀TAB / TAB▶)", color = MoshVrColors.TextPrimary)
+                NavPreset.entries.forEach { preset ->
+                    TextButton(onClick = { navPreset = preset }) {
+                        Text(
+                            (if (navPreset == preset) "✓ " else "") + preset.label,
+                            color = if (navPreset == preset) MoshVrColors.Green else MoshVrColors.TextSecondary,
+                        )
+                    }
+                }
+                Text(
+                    "← → ${NavRouter.horizontalDescription(navPreset, tmuxPrefix)}\n↑ ↓ ${NavRouter.verticalDescription(navPreset, tmuxPrefix)}",
+                    color = MoshVrColors.TextSecondary,
+                )
+                if (navPreset == NavPreset.TMUX) {
+                    Text("tmux prefix", color = MoshVrColors.TextPrimary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TmuxPrefix.entries.forEach { choice ->
+                            TextButton(onClick = { tmuxPrefix = choice }) {
+                                Text(
+                                    (if (tmuxPrefix == choice) "✓ " else "") + choice.label,
+                                    color = if (tmuxPrefix == choice) MoshVrColors.Green else MoshVrColors.TextSecondary,
+                                )
+                            }
+                        }
+                    }
+                }
+                if (navPreset == NavPreset.CUSTOM) {
+                    Text(
+                        "Use ^A..^Z for Ctrl, \\e for Esc, \\xHH for hex (e.g. ^Bp, \\e[1;3D).",
+                        color = MoshVrColors.TextSecondary,
+                    )
+                    OutlinedTextField(
+                        value = customLeft,
+                        onValueChange = { customLeft = it },
+                        label = { Text("Left (◀TAB / stick ←)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = customRight,
+                        onValueChange = { customRight = it },
+                        label = { Text("Right (TAB▶ / stick →)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = customUp,
+                        onValueChange = { customUp = it },
+                        label = { Text("Up (stick ↑)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = customDown,
+                        onValueChange = { customDown = it },
+                        label = { Text("Down (stick ↓)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 Text("Known hosts", color = MoshVrColors.TextPrimary)
                 if (knownHosts.isEmpty()) {
                     Text("None stored.", color = MoshVrColors.TextSecondary)
@@ -186,6 +256,14 @@ fun SettingsDialog(
                     apiBaseUrl = if (https) url else draft.apiBaseUrl,
                     keepScreenOn = keepScreenOn,
                     speechAppId = appId.trim(),
+                    navPreset = navPreset,
+                    tmuxPrefix = tmuxPrefix,
+                    customNav = CustomNavSequences(
+                        left = customLeft.trim(),
+                        right = customRight.trim(),
+                        up = customUp.trim(),
+                        down = customDown.trim(),
+                    ),
                 )
                 onSave(
                     if (!https || !sttConsent || !adultConfirmed) edited.withoutSpeechConsent()

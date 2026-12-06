@@ -193,8 +193,8 @@ class ImmersiveActivity : AppSystemActivity() {
             // Through the emulator so TUIs in application-cursor mode get the right sequence.
             is ControllerAction.Arrow -> view?.handleKeyCode(action.keyCode, 0)
             is ControllerAction.Scroll -> view?.scrollLines(action.rows)
-            is ControllerAction.HerdrTab -> StickChrome.onCycleTab?.invoke(action.direction)
-            is ControllerAction.HerdrWorkspace -> StickChrome.onCycleWorkspace?.invoke(action.direction)
+            is ControllerAction.NavHorizontal -> StickChrome.onCycleTab?.invoke(action.direction)
+            is ControllerAction.NavVertical -> StickChrome.onCycleWorkspace?.invoke(action.direction)
         }
     }
 

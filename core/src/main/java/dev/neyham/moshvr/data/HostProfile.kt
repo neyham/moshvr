@@ -23,6 +23,8 @@ data class HostProfile(
     val startupCommand: String? = null,
     /** Connect with mosh (bootstrap over SSH, then switch to UDP). */
     val useMosh: Boolean = false,
+    /** Optional per-host navigation preset override; null inherits global Settings.navPreset. */
+    val navPresetOverride: NavPreset? = null,
 ) {
     val displayName: String
         get() = name.ifBlank { "$username@$host" }

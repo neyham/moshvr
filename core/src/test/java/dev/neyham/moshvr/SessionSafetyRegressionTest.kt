@@ -169,7 +169,10 @@ class VoiceOwnerIsolationTest {
         assertEquals(1, sc.verticalEdge(1, t0 + 700))
         assertEquals(0, sc.verticalEdge(0, t0 + 720))
         assertEquals(1, sc.verticalEdge(1, t0 + 740))
-        assertEquals("\u0002\u001b[A", dev.neyham.moshvr.ui.HerdrKeys.workspaceChord(-1))
+        assertEquals(
+            dev.neyham.moshvr.data.NavOutcome.WriteBytes("\u0002\u001b[A"),
+            dev.neyham.moshvr.data.NavRouter.resolveVertical(dev.neyham.moshvr.data.NavPreset.HERDR_TUI, -1),
+        )
     }
 
     @Test
@@ -237,9 +240,10 @@ class MoshLifecycleTest {
         assertTrue(life.beginStart())
         assertTrue(life.adopt(99, 3))
         val closed = life.close()
-        assertNotNull(closed.running)
-        assertEquals(99, closed.running!!.pid)
-        assertEquals(3, closed.running.ptyFd)
+        val running = closed.running
+        assertNotNull(running)
+        assertEquals(99, running!!.pid)
+        assertEquals(3, running.ptyFd)
         assertTrue(life.closed)
     }
 

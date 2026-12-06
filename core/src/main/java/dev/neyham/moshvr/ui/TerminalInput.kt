@@ -47,6 +47,10 @@ object TerminalPointer {
             else -> false
         }
     }
+
+    /** Only real keyboard non-modifier keys that were not swallowed should clear a one-shot CTRL/ALT latch on key-up. */
+    fun shouldConsumeOneShotOnKeyUp(source: Int, keyCode: Int, isModifier: Boolean): Boolean =
+        !isModifier && !shouldSwallowControllerKey(source, keyCode)
 }
 
 /**
@@ -239,14 +243,29 @@ object VoicePolicy {
  * ControllerShortcuts instead; there it only holds the callbacks.
  */
 object VoicePtt {
-    @Volatile var onToggle: (() -> Unit)? = null
-    @Volatile var onCancel: (() -> Unit)? = null
-    @Volatile var onEnter: (() -> Unit)? = null
-    @Volatile var onKeyboard: (() -> Unit)? = null
-    @Volatile var onBackspace: (() -> Unit)? = null
-    @Volatile var onTalk: ((Boolean) -> Unit)? = null
-    @Volatile var isBusy: () -> Boolean = { false }
-    @Volatile private var owner: Any? = null
+    private data class Binding(
+        val token: Any,
+        val toggle: () -> Unit,
+        val cancel: () -> Unit,
+        val enter: () -> Unit,
+        val busy: () -> Boolean,
+        val keyboard: () -> Unit,
+        val backspace: () -> Unit,
+        val talk: (Boolean) -> Unit,
+    )
+
+    private val lock = Any()
+    private val stack = ArrayList<Binding>()
+
+    private fun current(): Binding? = synchronized(lock) { stack.lastOrNull() }
+
+    val onToggle: (() -> Unit)? get() = current()?.toggle
+    val onCancel: (() -> Unit)? get() = current()?.cancel
+    val onEnter: (() -> Unit)? get() = current()?.enter
+    val onKeyboard: (() -> Unit)? get() = current()?.keyboard
+    val onBackspace: (() -> Unit)? get() = current()?.backspace
+    val onTalk: ((Boolean) -> Unit)? get() = current()?.talk
+    val isBusy: () -> Boolean get() = current()?.busy ?: { false }
 
     fun bind(
         token: Any,
@@ -258,29 +277,18 @@ object VoicePtt {
         backspace: () -> Unit = {},
         talk: (Boolean) -> Unit = {},
     ) {
-        owner = token
-        onToggle = toggle
-        onCancel = cancel
-        onEnter = enter
-        onKeyboard = keyboard
-        onBackspace = backspace
-        onTalk = talk
-        isBusy = busy
+        synchronized(lock) {
+            stack.removeAll { it.token === token }
+            stack.add(Binding(token, toggle, cancel, enter, busy, keyboard, backspace, talk))
+        }
     }
 
     /** A terminal is on screen (it binds these callbacks); none on the connections list. */
-    fun hasTerminal(): Boolean = owner != null
+    fun hasTerminal(): Boolean = synchronized(lock) { stack.isNotEmpty() }
 
     fun unbind(token: Any) {
-        if (owner === token) {
-            owner = null
-            onToggle = null
-            onCancel = null
-            onEnter = null
-            onKeyboard = null
-            onBackspace = null
-            onTalk = null
-            isBusy = { false }
+        synchronized(lock) {
+            stack.removeAll { it.token === token }
         }
     }
 

@@ -8,11 +8,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Spatial compose panels have no [androidx.activity.compose.LocalActivityResultRegistryOwner].
@@ -39,8 +39,9 @@ object MicPermission {
 
     enum class Decision { Idle, Granted, Denied, DontAskAgain }
 
-    var lastDecision by mutableStateOf(Decision.Idle)
-        private set
+    private val _lastDecision = MutableStateFlow(Decision.Idle)
+    val lastDecisionFlow: StateFlow<Decision> = _lastDecision.asStateFlow()
+    val lastDecision: Decision get() = _lastDecision.value
 
     @Volatile
     var askedOnce: Boolean = false
@@ -67,7 +68,7 @@ object MicPermission {
     fun request(context: Context): Boolean {
         val activity = findActivity(context) ?: return false
         askedOnce = true
-        lastDecision = Decision.Idle
+        _lastDecision.value = Decision.Idle
         ActivityCompat.requestPermissions(activity, arrayOf(RECORD_AUDIO), REQUEST_CODE)
         return true
     }
@@ -80,7 +81,7 @@ object MicPermission {
         if (requestCode != REQUEST_CODE) return
         val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
         val rationale = ActivityCompat.shouldShowRequestPermissionRationale(activity, RECORD_AUDIO)
-        lastDecision = classify(granted, rationale, askedOnce)
+        _lastDecision.value = classify(granted, rationale, askedOnce)
     }
 
     fun openAppSettings(context: Context) {

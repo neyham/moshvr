@@ -1,5 +1,6 @@
 [versions]
 spatialsdk = "0.13.2"
+picoSpatialBom = "6.3.4"
 agp = "8.11.1"
 kotlin = "2.1.0"
 coreKtx = "1.13.1"
@@ -20,6 +21,15 @@ meta-spatial-sdk-compose = { group = "com.meta.spatial", name = "meta-spatial-sd
 meta-spatial-sdk-toolkit = { group = "com.meta.spatial", name = "meta-spatial-sdk-toolkit", version.ref = "spatialsdk" }
 meta-spatial-sdk-isdk = { group = "com.meta.spatial", name = "meta-spatial-sdk-isdk", version.ref = "spatialsdk" }
 meta-spatial-sdk-uiset = { group = "com.meta.spatial", name = "meta-spatial-sdk-uiset", version.ref = "spatialsdk" }
+
+# PICO OS 6 Spatial SDK
+pico-spatial-bom = { group = "com.pico.spatial", name = "bom", version.ref = "picoSpatialBom" }
+pico-spatial-core = { group = "com.pico.spatial.core", name = "core", version.ref = "picoSpatialBom" }
+pico-spatial-ui-platform = { group = "com.pico.spatial.ui", name = "platform" }
+pico-spatial-ui-foundation = { group = "com.pico.spatial.ui", name = "foundation" }
+pico-spatial-ui-design = { group = "com.pico.spatial.ui", name = "design" }
+pico-spatial-sense = { group = "com.pico.spatial.sense", name = "sense" }
+pico-spatial-tracking = { group = "com.pico.spatial.tracking", name = "tracking" }
 
 # AndroidX / Compose
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

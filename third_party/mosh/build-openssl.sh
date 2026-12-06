@@ -31,7 +31,7 @@ make -j4 build_libs
 make DESTDIR="$CACHE/stage" install_dev
 mkdir -p "$DEST"
 cp -R "$CACHE/stage/moshvr/." "$DEST/"
-cp LICENSE.txt "$SCRIPT_DIR/../../app/src/main/assets/legal/OpenSSL-LICENSE.txt"
+cp LICENSE.txt "$SCRIPT_DIR/../../core/src/main/assets/legal/OpenSSL-LICENSE.txt"
 printf '%s\n' "$SHA256" > "$DEST/SOURCE_SHA256"
 printf '%s\n' 'portable-runtime-paths-v1' > "$DEST/BUILD_PROFILE"
 echo "Built OpenSSL $VERSION (API 34 arm64) in $DEST"

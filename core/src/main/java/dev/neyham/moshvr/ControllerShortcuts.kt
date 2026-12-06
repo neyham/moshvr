@@ -38,15 +38,16 @@ sealed class ControllerAction {
     data object TalkEnd : ControllerAction()
     data class Arrow(val keyCode: Int) : ControllerAction()
     data class Scroll(val rows: Int) : ControllerAction()
-    data class HerdrTab(val direction: Int) : ControllerAction()
-    data class HerdrWorkspace(val direction: Int) : ControllerAction()
+    data class NavHorizontal(val direction: Int) : ControllerAction()
+    data class NavVertical(val direction: Int) : ControllerAction()
 }
 
 /**
- * Both Touch controllers, laid out after the user's voice-remote habits. Triggers stay with the
+ * Both Touch controllers, laid out for hands-free spatial terminal work. Triggers stay with the
  * system for pointing and clicking.
  *
- * Right: grip held = talk, A = Enter, B = Backspace, stick ←→ herdr tab, ↑↓ herdr workspace,
+ * Right: grip held = talk, A = Enter, B = Backspace, stick ←→ horizontal nav (Local tab / tmux
+ *        window / Zellij / Custom), ↑↓ vertical nav (PgUp/PgDn / tmux session / Zellij / Custom),
  *        stick click = Ctrl+C (on release, and only for a click that never moved the stick).
  * Left:  X = keyboard, Y = Esc, stick ↑↓ = scroll, grip + stick = arrow keys (repeat while
  *        held), stick click = Tab. Stick ←→ alone does nothing, so a sweeping scroll that passes
@@ -105,10 +106,10 @@ class ControllerShortcuts {
         if (Integer.bitCount(dirs) != 1 || nowMs - rightSince < RIGHT_SETTLE_MS) return null
         rightDone = true
         return when (dirs) {
-            Pad.R_LEFT -> ControllerAction.HerdrTab(-1)
-            Pad.R_RIGHT -> ControllerAction.HerdrTab(1)
-            Pad.R_UP -> ControllerAction.HerdrWorkspace(-1)
-            else -> ControllerAction.HerdrWorkspace(1)
+            Pad.R_LEFT -> ControllerAction.NavHorizontal(-1)
+            Pad.R_RIGHT -> ControllerAction.NavHorizontal(1)
+            Pad.R_UP -> ControllerAction.NavVertical(-1)
+            else -> ControllerAction.NavVertical(1)
         }
     }
 

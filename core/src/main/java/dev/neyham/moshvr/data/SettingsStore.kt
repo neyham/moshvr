@@ -38,6 +38,12 @@ data class AppSettings(
     val sttConsentedAtEpochMs: Long? = null,
     /** Self-attestation, not verified age or a Meta age-group declaration. */
     val cloudSttAdultConfirmed: Boolean = false,
+    /** Global navigation preset for right stick and bottom-bar tab navigation keys. */
+    val navPreset: NavPreset = NavPreset.LOCAL_TABS,
+    /** Prefix byte sent when [navPreset] (or a host override) is [NavPreset.TMUX]. */
+    val tmuxPrefix: TmuxPrefix = TmuxPrefix.CTRL_B,
+    /** Custom escape sequences used when [navPreset] (or a host override) is [NavPreset.CUSTOM]. */
+    val customNav: CustomNavSequences = CustomNavSequences(),
 ) {
     val hasApiKey: Boolean get() = !encApiKey.isNullOrBlank()
 

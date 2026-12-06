@@ -3,10 +3,8 @@ package dev.neyham.moshvr
 import android.view.KeyEvent
 import dev.neyham.moshvr.agent.AgentDetector
 import dev.neyham.moshvr.agent.AgentKind
-import dev.neyham.moshvr.session.MoshBootstrap
 import dev.neyham.moshvr.ui.ExtraKeyAction
 import dev.neyham.moshvr.ui.ExtraKeys
-import dev.neyham.moshvr.ui.HerdrKeys
 import dev.neyham.moshvr.ui.MicPermission
 import dev.neyham.moshvr.ui.SessionChrome
 import org.junit.Assert.assertEquals
@@ -27,29 +25,29 @@ class ExtraKeysRegressionTest {
     @Test
     fun catalogHasCoreTerminalKeys() {
         val ids = ExtraKeys.catalog.map { it.id }
-        assertTrue(ids.containsAll(listOf("enter", "keyb", "esc", "slash", "tab", "ctrl", "alt", "ctrl-c")))
-        assertEquals(13, ExtraKeys.catalog.size)
+        assertTrue(ids.containsAll(listOf("enter", "keyb", "esc", "shift-tab", "slash", "tab", "ctrl", "alt", "ctrl-c")))
+        assertEquals(14, ExtraKeys.catalog.size)
         assertEquals(ExtraKeys.catalog.size, ExtraKeys.catalog.map { it.id }.distinct().size)
     }
 
     @Test
-    fun writesEscAndCtrlC() {
+    fun writesEscShiftTabAndCtrlC() {
         val enter = ExtraKeys.catalog.first { it.id == "enter" }.action as ExtraKeyAction.Write
         val esc = ExtraKeys.catalog.first { it.id == "esc" }.action as ExtraKeyAction.Write
+        val shiftTab = ExtraKeys.catalog.first { it.id == "shift-tab" }.action as ExtraKeyAction.Write
         val ctrlC = ExtraKeys.catalog.first { it.id == "ctrl-c" }.action as ExtraKeyAction.Write
         assertEquals("\r", enter.payload)
         assertEquals("\u001b", esc.payload)
+        assertEquals("\u001b[Z", shiftTab.payload)
         assertEquals("\u0003", ctrlC.payload)
     }
 
     @Test
-    fun arrowsUseDpadKeycodes() {
-        val left = ExtraKeys.catalog.first { it.id == "left" }.action as ExtraKeyAction.Write
-        val right = ExtraKeys.catalog.first { it.id == "right" }.action as ExtraKeyAction.Write
-        assertEquals("\u0002p", left.payload)
-        assertEquals("\u0002n", right.payload)
-        assertEquals("\u0002p", HerdrKeys.tabChord(-1))
-        assertEquals("\u0002n", HerdrKeys.tabChord(1))
+    fun tabKeysDelegateToNavPresetAndPageScroll() {
+        val left = ExtraKeys.catalog.first { it.id == "left" }.action as ExtraKeyAction.NavHorizontal
+        val right = ExtraKeys.catalog.first { it.id == "right" }.action as ExtraKeyAction.NavHorizontal
+        assertEquals(-1, left.direction)
+        assertEquals(1, right.direction)
         val up = ExtraKeys.catalog.first { it.id == "up" }.action as ExtraKeyAction.Scroll
         val down = ExtraKeys.catalog.first { it.id == "down" }.action as ExtraKeyAction.Scroll
         assertEquals(-ExtraKeys.PAGE_ROWS, up.rows)
@@ -115,31 +113,6 @@ class ImmersiveGestureRegressionTest {
         assertNull(
             ImmersiveGestures.interpret(changed = 1, pressed = false, swipeLeft = 1, swipeRight = 2, tapThumb = 4),
         )
-    }
-}
-
-class MoshBootstrapRegressionTest {
-
-    @Test
-    fun startCommandForcesUtf8Locale() {
-        assertTrue(MoshBootstrap.SERVER_START_COMMAND.contains("LANG="))
-        assertTrue(MoshBootstrap.SERVER_START_COMMAND.contains("LC_ALL="))
-        assertTrue(MoshBootstrap.SERVER_START_COMMAND.contains("exec mosh-server new -c 256"))
-        assertTrue(MoshBootstrap.SERVER_START_COMMAND.contains("/opt/homebrew/bin"))
-    }
-
-    @Test
-    fun startCommandKeepsHostPath() {
-        assertTrue(MoshBootstrap.SERVER_START_COMMAND.contains("export PATH=\"\$PATH:"))
-    }
-
-    @Test
-    fun parseConnectReadsHandshake() {
-        val ep = MoshBootstrap.parseConnect("noise\nMOSH CONNECT 60001 8Yu9wVVpYgIAQr05nu8J5Q\n")
-        assertNotNull(ep)
-        assertEquals(60001, ep!!.port)
-        assertEquals("8Yu9wVVpYgIAQr05nu8J5Q", ep.key)
-        assertNull(MoshBootstrap.parseConnect("mosh-server needs a UTF-8 native locale"))
     }
 }
 
@@ -322,8 +295,9 @@ class AgentDetectorRegressionTest {
 
     @Test
     fun detectsClaudeAndIgnoresNoise() {
-        assertEquals(AgentKind.CLAUDE_CODE, AgentDetector.detect("esc to interrupt"))
+        assertEquals(AgentKind.CLAUDE_CODE, AgentDetector.detect("Claude Code v1.0\n✻ Thinking… (esc to interrupt)"))
         assertEquals(AgentKind.CODEX, AgentDetector.detect("OpenAI Codex session"))
         assertNull(AgentDetector.detect("ls -la\nfile.txt"))
+        assertNull(AgentDetector.detect("? for shortcuts\nesc to interrupt"))
     }
 }
