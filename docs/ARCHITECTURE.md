@@ -16,11 +16,9 @@ Optional microphone → HTTPS speech provider → composer → explicit Send
 
 | Path | Responsibility |
 | :--- | :--- |
-| `app/src/main/java/dev/neyham/moshvr/` | Activities and spatial workspace |
-| `app/…/data/` | Host profiles, known hosts, settings and encrypted secrets |
-| `app/…/session/` | SSH authentication, host-key approval, transport and lifecycle |
-| `app/…/ui/` | Compose interface, input routing and terminal chrome |
-| `app/…/voice/` | Recording, endpoint consent and transcription requests |
+| `core/` | Shared Kotlin/Android core: SSH/Mosh sessions (`StateFlow`), profiles, `NavPreset`, voice, `AgentDetector`, `libmosh_client.so`, fonts & terminfo |
+| `app/` | Meta Quest client (API 34): Compose 2D panel + Meta Spatial SDK immersive workspace |
+| `app-pico/` | PICO OS 6 native Spatial App (API 35+): PICO Spatial SDK `DefaultWindowContainer` + multi-window Pop-Out terminal |
 | `terminal-emulator/` | Vendored Termux terminal engine and PTY JNI bridge |
 | `terminal-view/` | Vendored terminal rendering and selection |
 | `third_party/mosh/` | Native build scripts and OpenSSL source pin |
@@ -37,4 +35,5 @@ Secrets are encrypted at rest using Android Keystore. This does not make
 a configured server or transcription provider trustworthy. Host-key checks,
 endpoint consent and redacted diagnostics remain separate responsibilities.
 
-`AgentDetector` is an unwired experiment. It is not an advertised feature.
+`AgentDetector` inspects only the local visible terminal screen on a background
+thread (throttled to ~1.2 s) to display lightweight agent badges in session tabs.

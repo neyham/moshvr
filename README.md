@@ -39,8 +39,9 @@ Choose plain SSH when you only need a stream connection.
 <td width="50%" valign="top">
 <h3>⌁ &nbsp; Made for spatial input</h3>
 Both Touch controllers are mapped in VR mode: hold the grip to talk, A for
-Enter, stick to scroll or switch herdr tabs and workspaces. Plus the Quest
-keyboard, terminal extra keys and hand microgestures.
+Enter, right stick for Local tabs + PgUp/PgDn (or tmux / Zellij / Custom
+presets), left stick to scroll or send arrows. Plus Shift+Tab, sticky Ctrl/Alt,
+and hand microgestures.
 </td>
 <td width="50%" valign="top">
 <h3>›_ &nbsp; Speak. Review. Send.</h3>

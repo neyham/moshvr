@@ -8,7 +8,7 @@ own SSH server. No developer credentials are bundled with the source.
 | Tool | Version |
 | :--- | :--- |
 | JDK | 17 |
-| Android SDK | Platform 34; build tools 35.0.0 |
+| Android SDK | Platform 34 (Quest), Platform 35/36 (PICO OS 6); build tools 35.0.0 |
 | Android NDK | 27.2.12479018 |
 | Gradle | Use the included `gradlew` wrapper |
 | Native build utilities | Git, curl, tar, make, Perl, shasum |
@@ -20,7 +20,7 @@ Set `JAVA_HOME` to your JDK 17 installation and `ANDROID_HOME` to your Android
 SDK. Install the required packages with Android Studio's SDK Manager or:
 
 ```bash
-sdkmanager "platform-tools" "platforms;android-34" "build-tools;35.0.0" "ndk;27.2.12479018"
+sdkmanager "platform-tools" "platforms;android-34" "platforms;android-36" "build-tools;35.0.0" "ndk;27.2.12479018"
 ```
 
 Review and accept the SDK licenses yourself when prompted. Set the local SDK
@@ -36,16 +36,18 @@ From the repository root:
 
 ```bash
 ./third_party/mosh/build-mosh-client.sh
-./gradlew :app:assembleDebug
+./gradlew :app:assembleDebug       # Meta Quest (API 34)
+./gradlew :app-pico:assembleDebug  # PICO OS 6 native Spatial App (API 35+)
 ```
 
 The native script downloads pinned mosh frontend sources, inherited prebuilt
 static dependencies and checksum-verified OpenSSL source. It builds OpenSSL
 and the mosh frontend, then places `libmosh_client.so` in
-`app/src/main/jniLibs/arm64-v8a/`. These generated files are ignored by Git.
+`core/src/main/jniLibs/arm64-v8a/` (shared by both `:app` and `:app-pico`). These generated files are ignored by Git.
 See [THIRD_PARTY.md](../THIRD_PARTY.md) for the remaining provenance limits.
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+The APKs are written to `app/build/outputs/apk/debug/app-debug.apk` (Quest) and
+`app-pico/build/outputs/apk/debug/app-pico-debug.apk` (PICO OS 6).
 Debug builds use Android's development signing identity.
 
 ## Install on your own headset
@@ -71,7 +73,7 @@ headset models remain unverified.
 ## Checks
 
 ```bash
-./gradlew :app:testDebugUnitTest :app:lintDebug
+./gradlew :core:testDebugUnitTest :core:lintDebug :app:testDebugUnitTest :app:lintDebug :app-pico:testDebugUnitTest :app-pico:lintDebug
 ```
 
 These checks exercise JVM logic and Android static analysis. They do not
